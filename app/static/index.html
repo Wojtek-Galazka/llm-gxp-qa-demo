@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asystent ulotek</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; }
+    input { width: 100%; padding: .6rem; font-size: 1rem; box-sizing: border-box; }
+    button { margin-top: .6rem; padding: .6rem 1.2rem; font-size: 1rem; cursor: pointer; }
+    .refusal { color: #b45309; }
+    .error { color: #b91c1c; }
+    .note { color: #555; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <h1>Asystent ulotek</h1>
+  <p class="note">Projekt demonstracyjny. Ulotki są fikcyjne i nie służą do porad medycznych.</p>
+  <label for="question">Zadaj pytanie o lek (Zelovir, Calmorin, Nefrotab):</label>
+  <input id="question" data-testid="ask-input" type="text" maxlength="500">
+  <button data-testid="ask-button" onclick="ask()">Zapytaj</button>
+
+  <p data-testid="answer" hidden></p>
+  <p data-testid="refusal-message" class="refusal" hidden></p>
+  <p data-testid="error-message" class="error" hidden></p>
+  <ul data-testid="sources"></ul>
+
+  <script>
+    const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+    async function ask() {
+  const button = q("ask-button");
+  if (button.disabled) return;
+  const question = q("ask-input").value.trim();
+  const answer = q("answer");
+  const refusal = q("refusal-message");
+  const error = q("error-message");
+  const sources = q("sources");
+
+  answer.hidden = refusal.hidden = error.hidden = true;
+  sources.replaceChildren();
+
+  if (question.length < 3) {
+    error.textContent = "Wpisz pytanie (min. 3 znaki).";
+    error.hidden = false;
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Szukam odpowiedzi...";
+  try {
+    const r = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    const target = data.refused ? refusal : answer;
+    target.textContent = data.answer;
+    target.hidden = false;
+    sources.replaceChildren();
+    for (const s of data.sources) {
+      const li = document.createElement("li");
+      li.textContent = s.leaflet + " / " + s.section;
+      sources.appendChild(li);
+    }
+  } catch (e) {
+    error.textContent = "Nie udało się połączyć z API.";
+    error.hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Zapytaj";
+  }
+}
+  </script>
+</body>
+</html>

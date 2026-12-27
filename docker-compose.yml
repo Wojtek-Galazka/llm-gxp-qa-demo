@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_MODE: ${LLM_MODE:-stub}
+      OLLAMA_URL: http://host.docker.internal:11434
+      MODEL_NAME: ${MODEL_NAME:-gemma3:4b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
